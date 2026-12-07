@@ -1,10 +1,15 @@
 #!/bin/bash
 
-IMG=/tmp/i3lock.png
+# Simpan screenshot di direktori runtime privat (bukan /tmp yang bisa dibaca user lain)
+IMG="$(mktemp --tmpdir="${XDG_RUNTIME_DIR:-/tmp}" i3lock.XXXXXX.png)"
+trap 'rm -f "$IMG"' EXIT
 
-# 1. Ambil screenshot dan manipulasi piksel (efek blur ringan)
-scrot $IMG
-convert $IMG -scale 10% -scale 1000% $IMG
+# Jangan jalankan dua instance i3lock sekaligus (mis. xss-lock + shortcut manual)
+pgrep -x i3lock >/dev/null && exit 0
+
+# 1. Ambil screenshot dan manipulasi piksel (efek pixelate ringan)
+scrot -o "$IMG"
+magick "$IMG" -scale 10% -scale 1000% "$IMG"
 
 # 2. Palet Warna (Diambil dari hex i3status Anda + transparansi)
 # Format i3lock-color adalah RRGGBBAA (AA adalah transparansi)
@@ -14,7 +19,7 @@ HIJAU="b8bb26ff"    # color_good
 KOSONG="00000000"   # Transparan
 
 # 3. Eksekusi i3lock-color dengan indikator visual
-i3lock -i $IMG \
+i3lock -i "$IMG" \
   --insidever-color=$KOSONG   \
   --ringver-color=$KUNING     \
   \
@@ -41,5 +46,4 @@ i3lock -i $IMG \
   --radius=120          \
   --ring-width=5
 
-# 4. Hapus gambar sementara
-rm $IMG
+# 4. Gambar sementara dihapus otomatis oleh trap EXIT

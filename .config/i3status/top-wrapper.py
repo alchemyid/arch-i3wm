@@ -41,19 +41,11 @@ def get_vpn_status():
 
     # 1. Pengecekan Tailscale
     try:
-        res = subprocess.run(
-            ["tailscale", "status"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=1
-        )
-        if res.returncode == 0:
-            ip = subprocess.check_output(
-                ["tailscale", "ip", "-4"],
-                stderr=subprocess.DEVNULL,
-                timeout=1
-            ).decode().strip()
-            active_vpns.append(f"TS: {ip}" if ip else "TS")
+        # Cukup cek interface tailscale0 (tanpa spawn proses) lalu ambil IP-nya
+        if os.path.exists("/sys/class/net/tailscale0"):
+            ip = get_interface_ip("tailscale0")
+            if ip:
+                active_vpns.append(f"TS: {ip}")
     except Exception:
         pass
 
@@ -77,7 +69,8 @@ def get_vpn_status():
                 continue
             ip = get_interface_ip(ifname)
             if ip:
-                active_vpns.append(f"{ifname.upper()}: {ip}")
+                label = "OVPN" if ifname.startswith("tun") else ifname.upper()
+                active_vpns.append(f"{label}: {ip}")
     except Exception:
         pass
 

@@ -49,10 +49,16 @@ else
 fi
 
 # Eksekusi i3status
-i3status -c "$ACTIVE_CONF" | while read line
+# Cek status Bluetooth via D-Bus (lebih ringan dari `bluetoothctl show`,
+# dan dibatasi timeout agar bar tidak freeze jika bluetoothd macet)
+bt_powered() {
+    timeout 1 busctl get-property org.bluez /org/bluez/hci0 org.bluez.Adapter1 Powered 2>/dev/null | grep -q "true"
+}
+
+i3status -c "$ACTIVE_CONF" | while IFS= read -r line
 do
     # 1. Cek status radio Bluetooth dan sesuaikan warna
-    if bluetoothctl show | grep -q "Powered: yes"; then
+    if bt_powered; then
         BT_STAT=" ON"
         BT_COLOR="#b8bb26" # Hijau (color_good)
     else
@@ -64,7 +70,10 @@ do
     BT_JSON="{\"name\":\"bluetooth\",\"full_text\":\"$BT_STAT\",\"color\":\"$BT_COLOR\"}"
 
     # 3. Bedah dan sisipkan ke aliran data JSON i3status
-    if [[ $line == ,\[* ]]; then
+    if [[ $line == "[" ]]; then
+        # Pembuka array tak berujung dari i3status, teruskan apa adanya
+        echo "$line"
+    elif [[ $line == ,\[* ]]; then
         # Baris perulangan normal
         echo ",[$BT_JSON,${line:2}"
     elif [[ $line == \[* ]]; then

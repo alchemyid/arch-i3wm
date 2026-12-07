@@ -104,6 +104,7 @@ PKGS_HARDWARE_AUDIO_NET=(
     brightnessctl
     tailscale
     openfortivpn
+    openvpn
 )
 
 PKGS_UTILITIES=(
@@ -115,6 +116,7 @@ PKGS_UTILITIES=(
     maim
     xclip
     libnotify
+    polkit-gnome
     dunst
     picom
     redshift
@@ -247,6 +249,11 @@ log_info "Menambahkan izin NOPASSWD openfortivpn ke /etc/sudoers.d/20-openfortiv
 sudo bash -c 'echo "%wheel ALL=(ALL) NOPASSWD: /usr/bin/openfortivpn, /usr/bin/pkill, /usr/bin/systemctl start openfortivpn@*, /usr/bin/systemctl stop openfortivpn@*" > /etc/sudoers.d/20-openfortivpn'
 sudo chmod 440 /etc/sudoers.d/20-openfortivpn
 
+# Berikan izin NOPASSWD untuk OpenVPN (systemd openvpn-client@*) agar shortcut i3 tidak meminta password
+log_info "Menambahkan izin NOPASSWD openvpn ke /etc/sudoers.d/30-openvpn..."
+sudo bash -c 'echo "%wheel ALL=(ALL) NOPASSWD: /usr/bin/systemctl start openvpn-client@*, /usr/bin/systemctl stop openvpn-client@*, /usr/bin/ls /etc/openvpn/client" > /etc/sudoers.d/30-openvpn'
+sudo chmod 440 /etc/sudoers.d/30-openvpn
+
 # Berikan izin ke grup video & input untuk kontrol kecerahan layar
 log_info "Menambahkan user $USER ke grup video dan input (brightnessctl)..."
 sudo usermod -aG video,input "$USER" 2>/dev/null || true
@@ -335,6 +342,7 @@ deploy_file "$SCRIPT_DIR/.config/i3/toggle-bluetooth.sh" "$HOME/.config/i3/toggl
 deploy_file "$SCRIPT_DIR/.config/i3/toggle-redshift.sh" "$HOME/.config/i3/toggle-redshift.sh"
 deploy_file "$SCRIPT_DIR/.config/i3/toggle-tailscale.sh" "$HOME/.config/i3/toggle-tailscale.sh"
 deploy_file "$SCRIPT_DIR/.config/i3/toggle-openfortivpn.sh" "$HOME/.config/i3/toggle-openfortivpn.sh"
+deploy_file "$SCRIPT_DIR/.config/i3/toggle-openvpn.sh" "$HOME/.config/i3/toggle-openvpn.sh"
 
 # Deploy i3status configs
 deploy_file "$SCRIPT_DIR/.config/i3status/top.conf" "$HOME/.config/i3status/top.conf"
@@ -362,6 +370,7 @@ chmod +x "$HOME/.config/i3/toggle-bluetooth.sh"
 chmod +x "$HOME/.config/i3/toggle-redshift.sh"
 chmod +x "$HOME/.config/i3/toggle-tailscale.sh"
 chmod +x "$HOME/.config/i3/toggle-openfortivpn.sh"
+chmod +x "$HOME/.config/i3/toggle-openvpn.sh"
 chmod +x "$HOME/.config/i3status/top-wrapper.py"
 chmod +x "$HOME/.config/i3status/wrapper.sh"
 chmod +x "$HOME/.config/conky/daemon"

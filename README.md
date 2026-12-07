@@ -35,7 +35,7 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
   * **Compositor (Anti-Tearing):** `picom -b` dijalankan saat startup untuk mengeliminasi screen tearing, flickering, dan micro-stutter pada layar laptop.
   * **Wallpaper:** Ditangani oleh `feh --bg-scale ~/Pictures/wallpaper.jpg`.
   * **Kecerahan Layar (Backlight):** Menggunakan `brightnessctl` via tombol fungsi laptop (`XF86MonBrightnessUp/Down`).
-  * **Audio Control:** Menggunakan `pactl` (PipeWire PulseAudio) dengan auto-refresh sinyal `SIGUSR1` ke status bar.
+  * **Audio Control:** Menggunakan `wpctl` (PipeWire/WirePlumber), step 5% dan dibatasi maksimal 100%, dengan auto-refresh sinyal `SIGUSR1` ke status bar.
   * **Screenshot:** Menggunakan `maim` + `xclip`:
     * `Print`: Seleksi area screenshot langsung ke clipboard.
     * `Mod + Print`: Screenshot seluruh layar langsung ke clipboard.
@@ -60,6 +60,9 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 * **File:** [`.config/i3/toggle-openfortivpn.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/toggle-openfortivpn.sh)
   * **Shortcut:** **`Mod + Shift + t`**.
   * Menghubungkan atau memutuskan OpenFortiVPN. Mendukung koneksi background hening jika NOPASSWD diatur atau otomatis memunculkan jendela terminal interaktif jika dibutuhkan verifikasi password / FortiToken OTP.
+* **File:** [`.config/i3/toggle-openvpn.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/toggle-openvpn.sh)
+  * **Shortcut:** **`Mod + o`**.
+  * Toggle OpenVPN via service `openvpn-client@<profil>`. Letakkan profil di `/etc/openvpn/client/<nama>.conf` (salin `.ovpn`, ganti ekstensi jadi `.conf`; untuk login user/pass tambahkan `auth-user-pass /etc/openvpn/client/<nama>.auth`). Jika profil lebih dari satu, muncul menu pilihan (rofi/dmenu).
 * **File:** [`.config/i3/toggle-redshift.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/toggle-redshift.sh)
   * **Shortcut:** **`Mod + n`**.
   * Mengaktifkan filter cahaya biru / mode malam **5500K** via `redshift` untuk meredakan mata lelah dan pusing. Tekan kembali untuk mengembalikan ke temperatur normal (6500K).
@@ -68,7 +71,7 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 * **Top Bar (Bar Atas):**
   * Konfigurasi: [`.config/i3status/top.conf`](file:///home/girirahayu/arch-i3wm/.config/i3status/top.conf)
   * Wrapper Script: [`.config/i3status/top-wrapper.py`](file:///home/girirahayu/arch-i3wm/.config/i3status/top-wrapper.py)
-  * Menampilkan: Penggunaan RAM, Disk Root (`/`), Disk Data (`/home`), **Unified Multi-VPN Dinamis** (1 blok cerdas mendeteksi Tailscale, OpenFortiVPN `ppp*`, Wireguard/OpenVPN, misal `󰖂 TS: 100.x | FORTI: 10.x` warna hijau atau `󰖂 VPN down` warna merah), Jam/Kalender, dan Persentase Baterai.
+  * Menampilkan: Penggunaan RAM, Disk Root (`/`), Disk Data (`/home`), **Unified Multi-VPN Dinamis** (1 blok cerdas mendeteksi Tailscale, OpenFortiVPN `ppp*`, Wireguard/OpenVPN (`OVPN: 10.x`), misal `󰖂 TS: 100.x | FORTI: 10.x` warna hijau atau `󰖂 VPN down` warna merah), Jam/Kalender, dan Persentase Baterai.
 * **Bottom Bar (Bar Bawah):**
   * Konfigurasi: [`.config/i3status/bottom.conf`](file:///home/girirahayu/arch-i3wm/.config/i3status/bottom.conf)
   * Wrapper Script: [`.config/i3status/wrapper.sh`](file:///home/girirahayu/arch-i3wm/.config/i3status/wrapper.sh)
@@ -111,7 +114,7 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 | **Layar Kunci** | `xss-lock`, `scrot`, `imagemagick` | Official | Idle suspend listener, screen capture, dan efek pengabur blur gambar |
 | **Layar Kunci (AUR)** | `i3lock-color` | **AUR** | Versi i3lock khusus dengan indikator cincin jam & palet hex Gruvbox |
 | **Audio Modern** | `pipewire`, `pipewire-pulse`, `wireplumber` | Official | Audio server modern pengganti PulseAudio, kompatibel dengan `pactl` |
-| **Network & VPN** | `networkmanager`, `network-manager-applet`, `tailscale`, `openfortivpn` | Official | Pengelola WiFi/LAN, ikon tray sistem, Tailscale, dan OpenFortiVPN |
+| **Network & VPN** | `networkmanager`, `network-manager-applet`, `tailscale`, `openfortivpn`, `openvpn` | Official | Pengelola WiFi/LAN, ikon tray sistem, Tailscale, dan OpenFortiVPN |
 | **Hardware Control** | `bluez`, `bluez-utils`, `brightnessctl` | Official | Bluetooth daemon & CLI controller, pengatur kecerahan lampu layar laptop |
 | **Kenyamanan Mata** | `redshift` | Official | Pengatur temperatur warna / filter cahaya biru (5500K) |
 | **System Info** | `fastfetch` | Official | Tool system fetch modern yang cepat untuk modul widget Conky |
@@ -193,6 +196,8 @@ startx
 | **`Mod + PrintScreen`** | Screenshot Penuh | Menangkap seluruh tampilan layar ke clipboard |
 | **`Mod + b`** | **Toggle Bluetooth** | Menyalakan/mematikan Bluetooth (auto-connect ke headset WZ-BT5.0) |
 | **`Mod + t`** | **Toggle Tailscale** | Menghubungkan/memutuskan koneksi VPN Tailscale ke homelab |
+| **`Mod + Shift + t`** | **Toggle OpenFortiVPN** | Menghubungkan/memutuskan OpenFortiVPN |
+| **`Mod + o`** | **Toggle OpenVPN** | Menghubungkan/memutuskan OpenVPN (profil di `/etc/openvpn/client/`) |
 | **`Mod + n`** | **Toggle Night Light** | Mode dimm hangat 5500K (`redshift`) untuk meredakan mata lelah |
 | **`Fn + F3 / F4`** | Kecerahan Layar | Menaikkan/menurunkan kecerahan monitor (`brightnessctl`) |
 | **`Fn + Volume Keys`** | Pengatur Suara | Menaikkan, menurunkan, dan mematikan suara speaker / mic |

@@ -1,0 +1,7 @@
+
+# Kredensial VPN & cache - jangan pernah di-commit
+*.ovpn
+wad.conf
+/*.conf
+*.auth
+__pycache__/
