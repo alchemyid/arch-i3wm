@@ -19,11 +19,15 @@ notify() { # $1=judul $2=isi $3=nilai(0-100, opsional)
     notify-send "${args[@]}" "$1" "$2"
 }
 
-volume_state() { # cetak "<persen> <muted:0|1>" untuk sink/source default
-    local out
+volume_state() { # set $pct (0-100+) dan $muted (0|1) untuk sink/source default
+    local out vol flag
     out=$(wpctl get-volume "$1" 2>/dev/null) || return 1
-    # Contoh output: "Volume: 0.45" atau "Volume: 0.45 [MUTED]"
-    awk '{ printf "%d %d\n", $2 * 100 + 0.5, ($3 == "[MUTED]") }' <<<"$out"
+    # Contoh output: "Volume: 0.45" atau "Volume: 0.45 [MUTED]" (selalu 2 desimal)
+    read -r _ vol flag <<<"$out"
+    [[ "$vol" =~ ^[0-9]+\.[0-9][0-9]$ ]] || return 1
+    pct=$(( 10#${vol/./} ))
+    muted=0; [[ "$flag" == "[MUTED]" ]] && muted=1
+    return 0
 }
 
 case "$1:$2" in
@@ -32,14 +36,15 @@ case "$1:$2" in
     volume:down) wpctl set-volume @DEFAULT_AUDIO_SINK@ "${STEP}%-" ;;
     volume:mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
     mic:mute)    wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle ;;
-    brightness:up)   brightnessctl -q set "+${STEP}%" ;;
-    brightness:down) brightnessctl -q --min-value=1 set "${STEP}%-" ;;
+    # -m: keluaran "device,class,current,percent%,max" setelah nilai diubah
+    brightness:up)   BRIGHT=$(brightnessctl -m set "+${STEP}%") ;;
+    brightness:down) BRIGHT=$(brightnessctl -m --min-value=1 set "${STEP}%-") ;;
     *) echo "Pemakaian: $0 {volume up|down|mute | mic mute | brightness up|down}" >&2; exit 1 ;;
 esac
 
 case "$1" in
     volume)
-        read -r pct muted < <(volume_state @DEFAULT_AUDIO_SINK@) || exit 0
+        volume_state @DEFAULT_AUDIO_SINK@ || exit 0
         if (( muted )); then
             notify "󰝟  Volume" "Mute" 0
         else
@@ -47,10 +52,11 @@ case "$1" in
             notify "$icon  Volume" "${pct}%" "$pct"
         fi ;;
     mic)
-        read -r _ muted < <(volume_state @DEFAULT_AUDIO_SOURCE@) || exit 0
+        volume_state @DEFAULT_AUDIO_SOURCE@ || exit 0
         if (( muted )); then notify "󰍭  Mikrofon" "Mute"; else notify "󰍬  Mikrofon" "Aktif"; fi ;;
     brightness)
-        # brightnessctl -m: device,class,current,percent%,max
-        pct=$(brightnessctl -m | cut -d, -f4 | tr -d '%')
+        IFS=, read -r _ _ _ pct _ <<<"$BRIGHT"
+        pct=${pct%\%}
+        [[ "$pct" =~ ^[0-9]+$ ]] || exit 0
         notify "󰃠  Kecerahan" "${pct}%" "$pct" ;;
 esac

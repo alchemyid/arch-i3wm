@@ -52,7 +52,7 @@ fi
 # Cek status Bluetooth via D-Bus (lebih ringan dari `bluetoothctl show`,
 # dan dibatasi timeout agar bar tidak freeze jika bluetoothd macet)
 bt_powered() {
-    timeout 1 busctl get-property org.bluez /org/bluez/hci0 org.bluez.Adapter1 Powered 2>/dev/null | grep -q "true"
+    [[ $(timeout 1 busctl get-property org.bluez /org/bluez/hci0 org.bluez.Adapter1 Powered 2>/dev/null) == *true* ]]
 }
 
 i3status -c "$ACTIVE_CONF" | while IFS= read -r line
