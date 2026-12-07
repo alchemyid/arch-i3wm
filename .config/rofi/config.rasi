@@ -1,8 +1,12 @@
 /* ==============================================================================
- * rofi - launcher aplikasi & window switcher bertema Gruvbox
- * Mod+d     : cari aplikasi (drun)
+ * rofi - launcher aplikasi & window switcher bertema Gruvbox Dark
+ * Mod+d       : cari aplikasi (drun)
  * Mod+Shift+d : jalankan perintah (run)
- * Mod+Tab   : pindah jendela (window)
+ * Mod+Tab     : pindah jendela (window)
+ *
+ * Catatan: tema bawaan rofi (Solarized Light) di-reset dengan @theme "/dev/null"
+ * sehingga SEMUA warna di bawah ini didefinisikan eksplisit dan tidak tercampur
+ * warna terang bawaan. Kontras (WCAG) tiap pasangan warna dicatat di komentar.
  * ============================================================================== */
 
 configuration {
@@ -21,16 +25,23 @@ configuration {
     window-format: "{w}  {c}  {t}";
 }
 
+@theme "/dev/null"
+
 * {
-    bg:       #282828;
-    bg-alt:   #3c3836;
-    fg:       #ebdbb2;
-    fg-dim:   #a89984;
-    accent:   #b8bb26;
-    urgent:   #fb4934;
+    /* Palet Gruvbox Dark */
+    bg:        #282828;   /* latar utama */
+    bg-input:  #3c3836;   /* latar kolom search */
+    bg-sel:    #504945;   /* latar item terpilih (lembut, tidak menyilaukan) */
+    fg:        #ebdbb2;   /* teks ketikan        - 8.5:1 di atas bg-input */
+    fg-list:   #d5c4a1;   /* teks daftar aplikasi - 8.6:1 di atas bg */
+    fg-dim:    #bdae93;   /* placeholder         - 5.5:1 di atas bg-input */
+    accent:    #b8bb26;   /* hijau: border & prompt - 5.6:1 di atas bg-input */
+    yellow:    #fabd2f;   /* teks item terpilih  - 5.2:1 di atas bg-sel */
+    red:       #fb4934;
 
     background-color: transparent;
-    text-color:       @fg;
+    text-color:       @fg-list;
+    border-color:     @accent;
     margin:  0;
     padding: 0;
     spacing: 0;
@@ -45,45 +56,102 @@ window {
 
 mainbox {
     padding:  12px;
-    children: [ inputbar, listview ];
+    children: [ inputbar, message, listview ];
 }
 
+/* --- Kolom search: latar sedikit lebih terang, teks krem terang --- */
 inputbar {
     spacing:          8px;
-    padding:          8px;
-    background-color: @bg-alt;
+    padding:          8px 10px;
+    background-color: @bg-input;
+    text-color:       @fg;
     children:         [ prompt, entry ];
 }
 
-prompt { text-color: @accent; }
-entry  { placeholder: "Cari..."; placeholder-color: @fg-dim; }
+prompt {
+    background-color: transparent;
+    text-color:       @accent;
+}
 
+entry {
+    background-color:  transparent;
+    text-color:        @fg;
+    cursor-color:      @yellow;
+    placeholder:       "Cari...";
+    placeholder-color: @fg-dim;
+}
+
+message {
+    margin:           8px 0 0 0;
+    padding:          6px 10px;
+    background-color: @bg-input;
+}
+
+textbox {
+    background-color: transparent;
+    text-color:       @fg;
+}
+
+/* --- Daftar aplikasi: latar gelap seragam (tanpa belang terang) --- */
 listview {
-    lines:     10;
-    columns:   1;
-    margin:    8px 0 0 0;
-    scrollbar: false;
+    lines:        10;
+    columns:      1;
+    margin:       8px 0 0 0;
+    spacing:      2px;
+    scrollbar:    false;
     fixed-height: false;
+    background-color: transparent;
 }
 
 element {
-    padding: 6px 8px;
-    spacing: 8px;
+    padding: 6px 10px;
+    spacing: 10px;
+    border:  0 0 0 3px;   /* garis kiri, hanya terlihat saat terpilih */
+    border-color: transparent;
 }
 
-element-icon { size: 1.2em; }
-element-text { vertical-align: 0.5; text-color: inherit; }
-
 element normal.normal,
-element alternate.normal { text-color: @fg; }
+element alternate.normal {
+    background-color: @bg;
+    text-color:       @fg-list;
+}
 
-element selected.normal {
-    background-color: @accent;
-    text-color:       @bg;
+element normal.active,
+element alternate.active {
+    background-color: @bg;
+    text-color:       @accent;
 }
 
 element normal.urgent,
-element alternate.urgent { text-color: @urgent; }
+element alternate.urgent {
+    background-color: @bg;
+    text-color:       @red;
+}
 
-element normal.active,
-element alternate.active { text-color: @accent; }
+/* Item terpilih: latar abu hangat + teks kuning + garis kiri hijau */
+element selected.normal,
+element selected.active {
+    background-color: @bg-sel;
+    text-color:       @yellow;
+    border-color:     @accent;
+}
+
+element selected.urgent {
+    background-color: @bg-sel;
+    text-color:       @red;
+    border-color:     @red;
+}
+
+element-icon {
+    size:             1.2em;
+    background-color: transparent;
+    text-color:       inherit;
+}
+
+element-text {
+    vertical-align:   0.5;
+    background-color: transparent;
+    text-color:       inherit;
+    /* Huruf yang cocok dengan ketikan: tebal + kuning */
+    highlight:        bold #fabd2f;
+}
