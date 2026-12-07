@@ -32,7 +32,8 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 * **File:** [`.config/i3/config`](file:///home/girirahayu/arch-i3wm/.config/i3/config)
   * **Mod Key:** `Mod4` (Tombol **Super / Windows**).
   * **Font Global:** `JetBrainsMono Nerd Font 9` untuk seluruh judul jendela (*window title*) dan bar.
-  * **Compositor (Anti-Tearing):** `picom -b` dijalankan saat startup untuk mengeliminasi screen tearing, flickering, dan micro-stutter pada layar laptop.
+  * **Compositor (Anti-Tearing):** `picom` dengan konfigurasi ringan [`.config/picom/picom.conf`](file:///home/girirahayu/arch-i3wm/.config/picom/picom.conf): backend `glx` + `vsync`, tanpa blur/shadow/fading, dan `unredir-if-possible` untuk video fullscreen. Jika GPU lama tidak mendukung `glx`, i3 otomatis fallback ke backend `xrender` (aman untuk Intel HD 3000 / ThinkPad X220).
+  * **Notifikasi:** `dunst` dengan tema Gruvbox [`.config/dunst/dunstrc`](file:///home/girirahayu/arch-i3wm/.config/dunst/dunstrc), muncul di kanan-atas tepat di bawah top bar.
   * **Wallpaper:** Ditangani oleh `feh --bg-scale ~/Pictures/wallpaper.jpg`.
   * **Kecerahan Layar (Backlight):** Menggunakan `brightnessctl` via tombol fungsi laptop (`XF86MonBrightnessUp/Down`).
   * **Audio Control:** Menggunakan `wpctl` (PipeWire/WirePlumber), step 5% dan dibatasi maksimal 100%, dengan auto-refresh sinyal `SIGUSR1` ke status bar.
@@ -84,7 +85,7 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 * **Conky Left HUD (Author, Cuaca, & Spesifikasi Sistem):**
   * Konfigurasi: [`.config/conky/conky-left.conf`](file:///home/girirahayu/arch-i3wm/.config/conky/conky-left.conf), [`.config/conky/daemon`](file:///home/girirahayu/arch-i3wm/.config/conky/daemon), & modul [`.config/conky/daemon.d/`](file:///home/girirahayu/arch-i3wm/.config/conky/daemon.d/)
   * Menampilkan ASCII banner kustom `girirahayu`, tag `[ @author girirahayu ]`, ramalan cuaca live (`10-weather.sh`), dan ringkasan spesifikasi sistem modern via `fastfetch` tanpa blok palet warna (`20-fastfetch.sh`).
-* Kedua widget Conky dimuat otomatis pada saat startup i3wm melalui `exec --no-startup-id conky -c ~/.config/conky/conky-left.conf` dan `exec --no-startup-id conky -c ~/.config/conky/conky.conf`.
+* Saat ini hanya Conky kiri yang dimuat otomatis (`conky-left.conf`). Conky kanan (`conky.conf`) dinonaktifkan di i3 config; hapus tanda `#` pada baris `exec ... conky.conf` untuk mengaktifkannya.
 
 ### H. Konfigurasi Touchpad (Trackpad)
 * **File Sistem:** `/etc/X11/xorg.conf.d/30-touchpad.conf`
@@ -121,6 +122,8 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 | **Screenshot & Clip** | `maim`, `xclip` | Official | Utilitas screen capture dan integrasi clipboard X11 |
 | **Notifikasi Desktop** | `dunst`, `libnotify` | Official | Notification daemon ringan untuk i3wm dan pengirim notifikasi (`notify-send`) |
 | **Runtime Wrapper** | `python` | Official | Interpreter untuk mengeksekusi `top-wrapper.py` di i3bar |
+| **Grafis** | `mesa`, `pciutils` | Official | Driver OpenGL open-source (Intel/AMD) & `lspci` untuk deteksi GPU |
+| **Otomatis per Hardware** | `intel-ucode` / `amd-ucode`, `libva-intel-driver`, `intel-media-driver`, `tlp`, `tlp-rdw`, `zram-generator` | Official | Dipasang sesuai hasil deteksi hardware oleh `install.sh` (lihat bagian 3) |
 
 ---
 
@@ -148,22 +151,28 @@ chmod +x install.sh
 
 ### Apa yang Dilakukan oleh `install.sh` Secara Otomatis?
 1. **Validasi User:** Menjamin script dijalankan oleh user biasa yang memiliki hak `sudo`.
-2. **Instalasi Paket Resmi:** Menginstal seluruh dependensi Xorg, i3, audio PipeWire, Bluetooth, fonts, dan utilitas pendukung via `pacman -Sy --needed`.
-3. **Pemasangan AUR Helper (`yay`):** Jika `yay` belum ada, script otomatis meng-clone dan meng-compile `yay` secara mandiri.
-4. **Pemasangan Paket AUR:** Menginstal `i3lock-color` untuk kebutuhan `lock.sh`.
-5. **Konfigurasi Hak Akses & Sudoers:**
+2. **Deteksi Hardware:** Satu repo untuk laptop baru maupun lama (mis. ThinkPad X220):
+   * **Microcode CPU:** `intel-ucode` atau `amd-ucode` sesuai vendor CPU (dimuat lewat hook `microcode` mkinitcpio).
+   * **Akselerasi video (VA-API):** GPU Intel mendapat `libva-intel-driver` (Sandy Bridge s/d Haswell) + `intel-media-driver` (Broadwell ke atas); libva memilih otomatis. AMD sudah tercakup di `mesa`. NVIDIA hanya diberi peringatan (pasang driver manual).
+   * **TLP:** dipasang hanya di laptop **dan** jika `power-profiles-daemon`/`tuned` belum ada (keduanya bentrok). Batas pengisian baterai tersedia (nonaktif) di `/etc/tlp.d/10-arch-i3wm.conf`.
+   * **zram swap:** `zram-generator` (setengah RAM, maks 8 GB, `zstd`) hanya jika `/etc/systemd/zram-generator.conf` belum ada.
+   * Override: `USE_TLP=yes|no|auto` dan `USE_ZRAM=yes|no|auto`, contoh `USE_TLP=no ./install.sh`.
+3. **Instalasi Paket Resmi:** Menginstal seluruh dependensi Xorg, i3, audio PipeWire, Bluetooth, fonts, dan utilitas pendukung via `pacman -Syu --needed`.
+4. **Pemasangan AUR Helper (`yay`):** Jika `yay` belum ada, script otomatis meng-clone dan meng-compile `yay` secara mandiri.
+5. **Pemasangan Paket AUR:** Menginstal `i3lock-color` untuk kebutuhan `lock.sh`.
+6. **Konfigurasi Hak Akses & Sudoers:**
    * Menambahkan user ke grup `video` dan `input` (agar `brightnessctl` dapat mengatur kecerahan tanpa `sudo`).
    * Mengatur `sudo tailscale set --operator=$USER` dan membuat file `/etc/sudoers.d/10-tailscale` dengan `NOPASSWD` agar toggle Tailscale VPN bebas password.
    * Membuat file `/etc/sudoers.d/20-openfortivpn` dengan `NOPASSWD` untuk `openfortivpn`, `pkill`, dan `systemctl` agar toggle OpenFortiVPN (`$mod+Shift+t`) bebas password.
-6. **Konfigurasi Touchpad Otomatis:** Membuat `/etc/X11/xorg.conf.d/30-touchpad.conf` sehingga Tap-to-Click dan Natural Scrolling langsung aktif.
-7. **Konfigurasi Bluetooth Standby:** Menyetel `AutoEnable=false` di `/etc/bluetooth/main.conf` agar Bluetooth tidak boros baterai saat boot.
-8. **Aktivasi Layanan Systemd:** Mengaktifkan dan menyalakan `NetworkManager.service`, `bluetooth.service`, dan `tailscaled.service`.
-9. **Deploy Seluruh Dotfiles:** Menyalin seluruh file konfigurasi (`.xinitrc`, `.Xresources`, `.zshrc`, `.config/i3/*`, `.config/i3status/*`, `.config/conky/*`) ke direktori `$HOME` dengan mekanisme auto-backup jika file lama sudah ada.
-10. **Izin Eksekusi Skrip:** Otomatis memberikan `chmod +x` pada seluruh skrip helper (`lock.sh`, `toggle-bluetooth.sh`, `toggle-tailscale.sh`, `toggle-openfortivpn.sh`, `toggle-redshift.sh`, `top-wrapper.py`, `wrapper.sh`).
-11. **Deteksi Sensor Suhu CPU Dinamis:** Script otomatis memindai jenis prosesor (Intel `x86_pkg_temp`/`coretemp`, AMD `k10temp`, atau ACPI zone) untuk mendeteksi `thermal_zone` yang tepat dan mengonfigurasi `bottom.conf`. Selain itu, `wrapper.sh` juga melakukan deteksi dinamis setiap kali i3bar dijalankan.
-12. **Deploy Wallpaper Default:** Otomatis menyalin `wallpaper.jpg` bawaan repositori ke `~/Pictures/wallpaper.jpg` (lengkap dengan pembuatan direktori `~/Pictures`).
-13. **Konfigurasi Shell Default:** Mengubah default shell login user ke `/usr/bin/zsh`.
-14. **Clone Konfigurasi Neovim:** Otomatis meng-clone repositori konfigurasi Neovim pribadi Anda (`https://github.com/alchemyid/nvim.git`) langsung ke `~/.config/nvim`.
+7. **Konfigurasi Touchpad Otomatis:** Membuat `/etc/X11/xorg.conf.d/30-touchpad.conf` sehingga Tap-to-Click dan Natural Scrolling langsung aktif.
+8. **Konfigurasi Bluetooth Standby:** Menyetel `AutoEnable=false` di `/etc/bluetooth/main.conf` agar Bluetooth tidak boros baterai saat boot.
+9. **Aktivasi Layanan Systemd:** Mengaktifkan dan menyalakan `NetworkManager.service`, `bluetooth.service`, dan `tailscaled.service`.
+10. **Deploy Seluruh Dotfiles:** Menyalin seluruh file konfigurasi (`.xinitrc`, `.Xresources`, `.zshrc`, `.config/i3/*`, `.config/i3status/*`, `.config/conky/*`, `.config/picom/picom.conf`, `.config/dunst/dunstrc`) ke direktori `$HOME` dengan mekanisme auto-backup jika file lama sudah ada.
+11. **Izin Eksekusi Skrip:** Otomatis memberikan `chmod +x` pada seluruh skrip helper (`lock.sh`, `toggle-bluetooth.sh`, `toggle-tailscale.sh`, `toggle-openfortivpn.sh`, `toggle-redshift.sh`, `top-wrapper.py`, `wrapper.sh`).
+12. **Deteksi Sensor Suhu CPU Dinamis:** Script otomatis memindai jenis prosesor (Intel `x86_pkg_temp`/`coretemp`, AMD `k10temp`, atau ACPI zone) untuk mendeteksi `thermal_zone` yang tepat dan mengonfigurasi `bottom.conf`. Selain itu, `wrapper.sh` juga melakukan deteksi dinamis setiap kali i3bar dijalankan.
+13. **Deploy Wallpaper Default:** Otomatis menyalin `wallpaper.jpg` bawaan repositori ke `~/Pictures/wallpaper.jpg` (lengkap dengan pembuatan direktori `~/Pictures`).
+14. **Konfigurasi Shell Default:** Mengubah default shell login user ke `/usr/bin/zsh`.
+15. **Clone Konfigurasi Neovim:** Otomatis meng-clone repositori konfigurasi Neovim pribadi Anda (`https://github.com/alchemyid/nvim.git`) langsung ke `~/.config/nvim`.
 
 ### Langkah 4: Masuk ke Desktop
 Setelah instalasi selesai:

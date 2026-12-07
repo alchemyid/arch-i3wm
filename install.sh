@@ -56,6 +56,7 @@ PKGS_BASE=(
     wget
     python
     psmisc
+    pciutils
 )
 
 PKGS_XORG=(
@@ -65,6 +66,7 @@ PKGS_XORG=(
     xorg-xset
     xf86-input-libinput
     xorg-xinput
+    mesa
 )
 
 PKGS_I3WM=(
@@ -134,6 +136,69 @@ PKGS_BROWSERS=(
     firefox
 )
 
+# ------------------------------------------------------------------------------
+# 2b. Deteksi Hardware (CPU, GPU, Laptop, RAM)
+#     Supaya satu repo cocok untuk laptop baru maupun lama (mis. ThinkPad X220).
+#     Opsi override via environment:
+#       USE_TLP=auto|yes|no   (default auto: hanya di laptop & jika power-profiles-daemon tidak terpasang)
+#       USE_ZRAM=auto|yes|no  (default auto: hanya jika belum ada konfigurasi zram)
+# ------------------------------------------------------------------------------
+log_step "Mendeteksi hardware..."
+
+USE_TLP="${USE_TLP:-auto}"
+USE_ZRAM="${USE_ZRAM:-auto}"
+PKGS_HW=()
+
+# CPU microcode (penting untuk patch stabilitas & keamanan, terutama CPU lama)
+CPU_VENDOR="$(awk -F': ' '/^vendor_id/{print $2; exit}' /proc/cpuinfo)"
+case "$CPU_VENDOR" in
+    GenuineIntel) PKGS_HW+=(intel-ucode); log_info "CPU: Intel -> intel-ucode" ;;
+    AuthenticAMD) PKGS_HW+=(amd-ucode);   log_info "CPU: AMD -> amd-ucode" ;;
+    *)            log_warn "Vendor CPU tidak dikenali ($CPU_VENDOR), microcode dilewati." ;;
+esac
+
+# GPU: driver akselerasi video (VA-API) untuk decode video hemat CPU di browser/mpv
+GPU_INFO="$(lspci 2>/dev/null | grep -iE 'vga|3d|display' || true)"
+if grep -qi intel <<<"$GPU_INFO"; then
+    # libva-intel-driver: GPU lama (Sandy Bridge s/d Haswell, mis. X220 HD 3000)
+    # intel-media-driver: GPU Broadwell ke atas. Dipasang keduanya, libva memilih otomatis.
+    PKGS_HW+=(libva-intel-driver intel-media-driver)
+    log_info "GPU: Intel -> mesa + libva-intel-driver + intel-media-driver"
+fi
+if grep -qiE '\b(amd|ati|radeon)\b' <<<"$GPU_INFO"; then
+    # VA-API untuk AMD sudah termasuk di paket mesa (dulu libva-mesa-driver)
+    log_info "GPU: AMD -> mesa (sudah termasuk VA-API)"
+fi
+if grep -qi nvidia <<<"$GPU_INFO"; then
+    log_warn "GPU NVIDIA terdeteksi: driver proprietary tidak dipasang otomatis (pilih nvidia/nvidia-open/nouveau secara manual)."
+fi
+
+# Laptop? (ada baterai)
+IS_LAPTOP=0
+compgen -G "/sys/class/power_supply/BAT*" >/dev/null && IS_LAPTOP=1
+
+# RAM total (MB)
+RAM_MB=$(( $(awk '/^MemTotal/{print $2}' /proc/meminfo) / 1024 ))
+log_info "RAM: ${RAM_MB} MB, Laptop: $([[ $IS_LAPTOP -eq 1 ]] && echo ya || echo tidak)"
+
+# TLP (manajemen daya baterai). Bentrok dengan power-profiles-daemon -> jangan pasang keduanya.
+INSTALL_TLP=0
+if [[ "$USE_TLP" == "yes" ]] || [[ "$USE_TLP" == "auto" && $IS_LAPTOP -eq 1 ]]; then
+    if pacman -Qi power-profiles-daemon >/dev/null 2>&1 || pacman -Qi tuned >/dev/null 2>&1; then
+        log_info "power-profiles-daemon/tuned sudah terpasang -> TLP dilewati (keduanya bentrok)."
+    else
+        INSTALL_TLP=1
+        PKGS_HW+=(tlp tlp-rdw)
+    fi
+fi
+
+# zram (swap terkompresi di RAM) - sangat membantu laptop RAM kecil (4-8 GB)
+INSTALL_ZRAM=0
+if [[ "$USE_ZRAM" == "yes" ]] || [[ "$USE_ZRAM" == "auto" && ! -f /etc/systemd/zram-generator.conf ]]; then
+    INSTALL_ZRAM=1
+    PKGS_HW+=(zram-generator)
+fi
+
 # Gabungkan seluruh paket resmi
 ALL_OFFICIAL_PKGS=(
     "${PKGS_BASE[@]}"
@@ -145,6 +210,7 @@ ALL_OFFICIAL_PKGS=(
     "${PKGS_UTILITIES[@]}"
     "${PKGS_DEV_LANGUAGES[@]}"
     "${PKGS_BROWSERS[@]}"
+    "${PKGS_HW[@]}"
 )
 
 # ------------------------------------------------------------------------------
@@ -283,6 +349,46 @@ EOF'
 log_success "Konfigurasi /etc/X11/xorg.conf.d/30-touchpad.conf berhasil diterapkan."
 
 # ------------------------------------------------------------------------------
+# 7b. Manajemen Daya & Memori (TLP, zram)
+# ------------------------------------------------------------------------------
+if [[ $INSTALL_TLP -eq 1 ]]; then
+    log_step "Mengonfigurasi TLP (manajemen daya baterai)..."
+    sudo mkdir -p /etc/tlp.d
+    sudo bash -c 'cat << "EOF" > /etc/tlp.d/10-arch-i3wm.conf
+# Dibuat oleh arch-i3wm/install.sh
+# Bluetooth tetap dikelola manual lewat Mod+b (toggle-bluetooth.sh)
+RESTORE_DEVICE_STATE_ON_STARTUP=0
+
+# Batas pengisian baterai (memperpanjang umur baterai tua, mis. ThinkPad X220).
+# Hilangkan tanda # untuk mengaktifkan. Cek dukungan: sudo tlp-stat -b
+#START_CHARGE_THRESH_BAT0=75
+#STOP_CHARGE_THRESH_BAT0=80
+EOF'
+    sudo systemctl enable --now tlp.service || log_warn "Gagal mengaktifkan tlp.service"
+    # Sesuai anjuran TLP: cegah konflik dengan systemd-rfkill
+    sudo systemctl mask systemd-rfkill.service systemd-rfkill.socket 2>/dev/null || true
+    sudo systemctl enable NetworkManager-dispatcher.service 2>/dev/null || true
+    log_success "TLP aktif. Cek status: sudo tlp-stat -s"
+fi
+
+if [[ $INSTALL_ZRAM -eq 1 ]]; then
+    log_step "Mengonfigurasi zram swap..."
+    if [[ -f /etc/systemd/zram-generator.conf ]]; then
+        log_info "Konfigurasi zram sudah ada, tidak ditimpa."
+    else
+        # Ukuran: setengah RAM, maksimal 8 GB. zstd = rasio kompresi baik & cepat.
+        sudo bash -c 'cat << "EOF" > /etc/systemd/zram-generator.conf
+[zram0]
+zram-size = min(ram / 2, 8192)
+compression-algorithm = zstd
+EOF'
+        sudo systemctl daemon-reload
+        sudo systemctl start systemd-zram-setup@zram0.service || log_warn "zram akan aktif setelah reboot"
+        log_success "zram swap dikonfigurasi."
+    fi
+fi
+
+# ------------------------------------------------------------------------------
 # 8. Aktifkan Layanan Systemd (Services)
 # ------------------------------------------------------------------------------
 log_step "Mengaktifkan layanan systemd..."
@@ -309,6 +415,8 @@ log_step "Menyinkronkan file konfigurasi ke \$HOME ($HOME)..."
 mkdir -p "$HOME/.config/i3"
 mkdir -p "$HOME/.config/i3status"
 mkdir -p "$HOME/.config/conky/daemon.d"
+mkdir -p "$HOME/.config/picom"
+mkdir -p "$HOME/.config/dunst"
 mkdir -p "$HOME/Pictures"
 
 # Helper fungsi backup & copy/link
@@ -349,6 +457,10 @@ deploy_file "$SCRIPT_DIR/.config/i3status/top.conf" "$HOME/.config/i3status/top.
 deploy_file "$SCRIPT_DIR/.config/i3status/top-wrapper.py" "$HOME/.config/i3status/top-wrapper.py"
 deploy_file "$SCRIPT_DIR/.config/i3status/bottom.conf" "$HOME/.config/i3status/bottom.conf"
 deploy_file "$SCRIPT_DIR/.config/i3status/wrapper.sh" "$HOME/.config/i3status/wrapper.sh"
+
+# Deploy compositor & notifikasi
+deploy_file "$SCRIPT_DIR/.config/picom/picom.conf" "$HOME/.config/picom/picom.conf"
+deploy_file "$SCRIPT_DIR/.config/dunst/dunstrc" "$HOME/.config/dunst/dunstrc"
 
 # Deploy Conky Desktop HUD configs (Left & Right)
 deploy_file "$SCRIPT_DIR/.config/conky/conky.conf" "$HOME/.config/conky/conky.conf"
@@ -421,7 +533,7 @@ if [[ -f "$SCRIPT_DIR/wallpaper.jpg" ]]; then
 elif [[ ! -f "$HOME/Pictures/wallpaper.jpg" ]]; then
     log_warn "Wallpaper belum ditemukan di $HOME/Pictures/wallpaper.jpg"
     log_info "Membuat placeholder wallpaper dengan ImageMagick..."
-    convert -size 1920x1080 xc:"#282828" \
+    magick -size 1920x1080 xc:"#282828" \
         -gravity center -pointsize 48 -fill "#ebdbb2" \
         -annotate +0+0 "Arch Linux + i3wm" \
         "$HOME/Pictures/wallpaper.jpg" 2>/dev/null || true
@@ -476,5 +588,8 @@ echo -e "Catatan penting:"
 echo -e " 1. Mulai X session dengan perintah: ${C_CYAN}startx${C_RESET}"
 echo -e " 2. Letakkan wallpaper pilihan Anda di: ${C_CYAN}$HOME/Pictures/wallpaper.jpg${C_RESET}"
 echo -e " 3. Jalankan login Tailscale: ${C_CYAN}sudo tailscale up${C_RESET}"
-echo -e " 4. Reboot sistem disarankan jika baru pertama kali memasang driver & audio."
+echo -e " 4. Reboot sistem disarankan jika baru pertama kali memasang driver, microcode & audio."
+if [[ $INSTALL_TLP -eq 1 ]]; then
+echo -e " 5. Batas pengisian baterai (opsional): edit ${C_CYAN}/etc/tlp.d/10-arch-i3wm.conf${C_RESET}"
+fi
 echo ""

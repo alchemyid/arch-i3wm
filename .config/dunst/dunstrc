@@ -1,0 +1,81 @@
+# ==============================================================================
+# Dunst - notifikasi bertema Gruvbox (selaras dengan i3status & i3lock)
+# ==============================================================================
+
+[global]
+    monitor = 0
+    follow = mouse
+
+    # Posisi kanan-atas, sedikit di bawah top bar i3
+    origin = top-right
+    offset = (12, 30)
+    width = (250, 360)
+    height = (0, 200)
+    notification_limit = 5
+
+    # Progress bar (bisa dipakai lewat: notify-send -h int:value:NN "Judul")
+    progress_bar = true
+    progress_bar_height = 8
+    progress_bar_frame_width = 0
+    progress_bar_min_width = 150
+    progress_bar_max_width = 340
+
+    font = JetBrainsMono Nerd Font 9
+    markup = full
+    format = "<b>%s</b>\n%b"
+    alignment = left
+    vertical_alignment = center
+    word_wrap = yes
+    ellipsize = middle
+    ignore_newline = no
+    show_age_threshold = 60
+    stack_duplicates = true
+    hide_duplicate_count = false
+    show_indicators = no
+
+    padding = 10
+    horizontal_padding = 12
+    text_icon_padding = 10
+    frame_width = 2
+    separator_height = 2
+    separator_color = frame
+    gap_size = 4
+    corner_radius = 0
+    sort = yes
+    idle_threshold = 120
+
+    icon_position = left
+    min_icon_size = 24
+    max_icon_size = 40
+
+    history_length = 20
+    sticky_history = yes
+    browser = /usr/bin/xdg-open
+    always_run_script = true
+    title = Dunst
+    class = Dunst
+
+    mouse_left_click = close_current
+    mouse_middle_click = do_action, close_current
+    mouse_right_click = close_all
+
+[urgency_low]
+    background = "#282828"
+    foreground = "#a89984"
+    frame_color = "#504945"
+    highlight = "#83a598"
+    timeout = 4
+
+[urgency_normal]
+    background = "#282828"
+    foreground = "#ebdbb2"
+    frame_color = "#b8bb26"
+    highlight = "#b8bb26"
+    timeout = 6
+
+[urgency_critical]
+    background = "#282828"
+    foreground = "#ebdbb2"
+    frame_color = "#fb4934"
+    highlight = "#fb4934"
+    timeout = 0

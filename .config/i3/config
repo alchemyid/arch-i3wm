@@ -62,7 +62,9 @@ exec --no-startup-id ~/.config/i3/toggle-openfortivpn.sh down
 exec --no-startup-id ~/.config/i3/toggle-openvpn.sh down
 
 # Compositor untuk menghilangkan screen tearing & flicker (bikin mata rileks)
-exec --no-startup-id picom -b
+# Config: ~/.config/picom/picom.conf (backend glx). Jika GPU lama/driver tidak
+# mendukung glx (mis. gagal init), otomatis fallback ke backend xrender.
+exec --no-startup-id sh -c 'picom -b || picom -b --backend xrender'
 
 # Conky system monitor HUDs (Desktop widgets: Left & Right)
 exec --no-startup-id conky -c ~/.config/conky/conky-left.conf
