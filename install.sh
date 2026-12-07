@@ -146,6 +146,7 @@ PKGS_BROWSERS=(
 #     Opsi override via environment:
 #       USE_TLP=auto|yes|no   (default auto: hanya di laptop & jika power-profiles-daemon tidak terpasang)
 #       USE_ZRAM=auto|yes|no  (default auto: hanya jika belum ada konfigurasi zram)
+#       CHARGE_LIMIT=60       (batas pengisian baterai default, 40-100)
 # ------------------------------------------------------------------------------
 log_step "Mendeteksi hardware..."
 
@@ -363,10 +364,9 @@ if [[ $INSTALL_TLP -eq 1 ]]; then
 # Bluetooth tetap dikelola manual lewat Mod+b (toggle-bluetooth.sh)
 RESTORE_DEVICE_STATE_ON_STARTUP=0
 
-# Batas pengisian baterai (memperpanjang umur baterai tua, mis. ThinkPad X220).
-# Hilangkan tanda # untuk mengaktifkan. Cek dukungan: sudo tlp-stat -b
-#START_CHARGE_THRESH_BAT0=75
-#STOP_CHARGE_THRESH_BAT0=80
+# Batas pengisian baterai dikelola oleh battery-charge-limit (toggle Mod+Shift+b,
+# konfigurasi /etc/battery-charge-limit.conf). Jangan set START/STOP_CHARGE_THRESH
+# di sini agar tidak saling menimpa.
 EOF'
     sudo systemctl enable --now tlp.service || log_warn "Gagal mengaktifkan tlp.service"
     # Sesuai anjuran TLP: cegah konflik dengan systemd-rfkill
@@ -459,6 +459,7 @@ deploy_file "$SCRIPT_DIR/.config/i3/toggle-openfortivpn.sh" "$HOME/.config/i3/to
 deploy_file "$SCRIPT_DIR/.config/i3/toggle-openvpn.sh" "$HOME/.config/i3/toggle-openvpn.sh"
 deploy_file "$SCRIPT_DIR/.config/i3/osd.sh" "$HOME/.config/i3/osd.sh"
 deploy_file "$SCRIPT_DIR/.config/i3/screenshot.sh" "$HOME/.config/i3/screenshot.sh"
+deploy_file "$SCRIPT_DIR/.config/i3/toggle-charge-limit.sh" "$HOME/.config/i3/toggle-charge-limit.sh"
 
 # Deploy i3status configs
 deploy_file "$SCRIPT_DIR/.config/i3status/top.conf" "$HOME/.config/i3status/top.conf"
@@ -494,6 +495,13 @@ chmod +x "$HOME/.config/i3/toggle-openfortivpn.sh"
 chmod +x "$HOME/.config/i3/toggle-openvpn.sh"
 chmod +x "$HOME/.config/i3/osd.sh"
 chmod +x "$HOME/.config/i3/screenshot.sh"
+chmod +x "$HOME/.config/i3/toggle-charge-limit.sh"
+
+# Batas pengisian baterai (hanya laptop): helper root, sudoers, service boot
+if [[ $IS_LAPTOP -eq 1 ]]; then
+    log_step "Mengonfigurasi batas pengisian baterai (Mod+Shift+b)..."
+    "$SCRIPT_DIR/setup-battery-limit.sh" "${CHARGE_LIMIT:-60}" || log_warn "Setup batas charge gagal / tidak didukung hardware ini."
+fi
 chmod +x "$HOME/.config/i3status/top-wrapper.py"
 chmod +x "$HOME/.config/i3status/wrapper.sh"
 chmod +x "$HOME/.config/conky/daemon"
@@ -600,7 +608,7 @@ echo -e " 1. Mulai X session dengan perintah: ${C_CYAN}startx${C_RESET}"
 echo -e " 2. Letakkan wallpaper pilihan Anda di: ${C_CYAN}$HOME/Pictures/wallpaper.jpg${C_RESET}"
 echo -e " 3. Jalankan login Tailscale: ${C_CYAN}sudo tailscale up${C_RESET}"
 echo -e " 4. Reboot sistem disarankan jika baru pertama kali memasang driver, microcode & audio."
-if [[ $INSTALL_TLP -eq 1 ]]; then
-echo -e " 5. Batas pengisian baterai (opsional): edit ${C_CYAN}/etc/tlp.d/10-arch-i3wm.conf${C_RESET}"
+if [[ $IS_LAPTOP -eq 1 ]]; then
+echo -e " 5. Batas pengisian baterai: toggle ${C_CYAN}Mod+Shift+b${C_RESET} (ubah angka: ${C_CYAN}./setup-battery-limit.sh 70${C_RESET})"
 fi
 echo ""

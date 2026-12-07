@@ -77,6 +77,9 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 * **File:** [`.config/i3/screenshot.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/screenshot.sh)
   * **Shortcut:** `Shift + Print`, `Mod + Shift + Print`, `Mod + Shift + s`.
   * Screenshot mode `area|full|window`, disimpan ke `~/Pictures/Screenshots/YYYY-MM-DD_HH-MM-SS.png` (bisa diubah via env `SCREENSHOT_DIR`), disalin ke clipboard, dan menampilkan notifikasi. Batal dengan `Esc` saat memilih area.
+* **File:** [`.config/i3/toggle-charge-limit.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/toggle-charge-limit.sh)
+  * **Shortcut:** **`Mod + Shift + b`**.
+  * Toggle batas pengisian baterai (ON: dibatasi & laptop memakai daya adaptor, OFF: isi penuh 100%). Detail di bagian **I. Batas Pengisian Baterai**.
 * **File:** [`.config/i3/toggle-redshift.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/toggle-redshift.sh)
   * **Shortcut:** **`Mod + n`**.
   * Mengaktifkan filter cahaya biru / mode malam **5500K** via `redshift` untuk meredakan mata lelah dan pusing. Tekan kembali untuk mengembalikan ke temperatur normal (6500K).
@@ -85,7 +88,8 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 * **Top Bar (Bar Atas):**
   * Konfigurasi: [`.config/i3status/top.conf`](file:///home/girirahayu/arch-i3wm/.config/i3status/top.conf)
   * Wrapper Script: [`.config/i3status/top-wrapper.py`](file:///home/girirahayu/arch-i3wm/.config/i3status/top-wrapper.py)
-  * Menampilkan: Penggunaan RAM, Disk Root (`/`), Disk Data (`/home`), **Unified Multi-VPN Dinamis** (1 blok cerdas mendeteksi Tailscale, OpenFortiVPN `ppp*`, Wireguard/OpenVPN (`OVPN: 10.x`), misal `󰖂 TS: 100.x | FORTI: 10.x` warna hijau atau `󰖂 VPN down` warna merah), Jam/Kalender, dan Persentase Baterai.
+  * Menampilkan: Penggunaan RAM, Disk Root (`/`), Disk Data (`/home`), **Unified Multi-VPN Dinamis** (1 blok cerdas mendeteksi Tailscale, OpenFortiVPN `ppp*`, Wireguard/OpenVPN (`OVPN: 10.x`), misal `󰖂 TS: 100.x | FORTI: 10.x` warna hijau atau `󰖂 VPN down` warna merah), Jam/Kalender, **status batas charge** (`󱈑 Limit 60%` hijau, `󰂅 Full 100%` kuning, atau `󰂄 Auto` untuk mode adaptif HP), dan Persentase Baterai.
+  * Persentase baterai dihitung dari kapasitas penuh **saat ini** (`last_full_capacity = true`), bukan kapasitas pabrik, sehingga baterai yang sudah aus tetap tampil 100% saat penuh.
 * **Bottom Bar (Bar Bawah):**
   * Konfigurasi: [`.config/i3status/bottom.conf`](file:///home/girirahayu/arch-i3wm/.config/i3status/bottom.conf)
   * Wrapper Script: [`.config/i3status/wrapper.sh`](file:///home/girirahayu/arch-i3wm/.config/i3status/wrapper.sh)
@@ -107,6 +111,26 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
   * **Tapping Drag:** Sentuh ganda dan geser untuk seleksi teks / drag window.
   * **Natural Scrolling & Dua Jari:** Arah scroll dua jari natural seperti layar sentuh.
   * **Disable While Typing:** Otomatis menonaktifkan trackpad saat mengetik untuk mencegah kursor meloncat.
+
+### I. Batas Pengisian Baterai (Charge Limit)
+Memperpanjang umur baterai untuk laptop yang lebih sering dicolok ke adaptor. Saat batas tercapai, baterai berhenti diisi dan laptop berjalan dari daya adaptor.
+* **Shortcut:** **`Mod + Shift + b`** untuk toggle, dengan notifikasi dan indikator di top bar.
+  * **ON** (default): baterai dibatasi **60%**.
+  * **OFF**: batas dilepas, baterai diisi sampai **100%**. Pakai sebelum bepergian, lalu aktifkan lagi saat kembali.
+* **File:**
+  * [`system/battery-charge-limit`](file:///home/girirahayu/arch-i3wm/system/battery-charge-limit): helper root, dipasang ke `/usr/local/bin/`. Perintah: `on|off|toggle|apply|status`.
+  * [`system/battery-charge-limit.service`](file:///home/girirahayu/arch-i3wm/system/battery-charge-limit.service): menerapkan mode terakhir saat boot.
+  * [`setup-battery-limit.sh`](file:///home/girirahayu/arch-i3wm/setup-battery-limit.sh): setup sekali jalan (helper, sudoers `NOPASSWD` di `/etc/sudoers.d/40-battery-charge-limit`, service, aktifkan batas). Dijalankan otomatis oleh `install.sh` di laptop.
+  * Konfigurasi & mode terakhir: `/etc/battery-charge-limit.conf`. Ubah batas dengan `./setup-battery-limit.sh 70` (rentang 40-100).
+* **Dukungan hardware (dipilih otomatis):**
+
+| Backend | Laptop | Batas |
+| :--- | :--- | :--- |
+| `sysfs` (`charge_control_end_threshold`) | ThinkPad (termasuk X220), ASUS, Dell, Huawei, Framework, Lenovo, dll | Bebas (default 60%), mulai isi lagi di bawah batas-5% |
+| `tlp` (`tpacpi-bat`) | ThinkPad lama yang tidak mendukung sysfs | Bebas |
+| `hp` (BIOS *Battery Health Manager* via `hp-bioscfg`) | HP (mis. ProBook 440 G8) | **~80%**, ditentukan BIOS, tidak bisa diatur ke angka lain |
+
+  Laptop HP: jika BIOS meminta reboot agar perubahan aktif, notifikasi akan memberi tahu. Laptop tanpa dukungan: shortcut menampilkan pesan bahwa hardware tidak mendukung.
 
 ---
 
@@ -168,7 +192,7 @@ chmod +x install.sh
 2. **Deteksi Hardware:** Satu repo untuk laptop baru maupun lama (mis. ThinkPad X220):
    * **Microcode CPU:** `intel-ucode` atau `amd-ucode` sesuai vendor CPU (dimuat lewat hook `microcode` mkinitcpio).
    * **Akselerasi video (VA-API):** GPU Intel mendapat `libva-intel-driver` (Sandy Bridge s/d Haswell) + `intel-media-driver` (Broadwell ke atas); libva memilih otomatis. AMD sudah tercakup di `mesa`. NVIDIA hanya diberi peringatan (pasang driver manual).
-   * **TLP:** dipasang hanya di laptop **dan** jika `power-profiles-daemon`/`tuned` belum ada (keduanya bentrok). Batas pengisian baterai tersedia (nonaktif) di `/etc/tlp.d/10-arch-i3wm.conf`.
+   * **TLP:** dipasang hanya di laptop **dan** jika `power-profiles-daemon`/`tuned` belum ada (keduanya bentrok). Batas pengisian baterai TIDAK diatur di TLP, melainkan oleh `battery-charge-limit` (lihat bagian I) agar tidak saling menimpa.
    * **zram swap:** `zram-generator` (setengah RAM, maks 8 GB, `zstd`) hanya jika `/etc/systemd/zram-generator.conf` belum ada.
    * Override: `USE_TLP=yes|no|auto` dan `USE_ZRAM=yes|no|auto`, contoh `USE_TLP=no ./install.sh`.
 3. **Instalasi Paket Resmi:** Menginstal seluruh dependensi Xorg, i3, audio PipeWire, Bluetooth, fonts, dan utilitas pendukung via `pacman -Syu --needed`.
@@ -186,7 +210,8 @@ chmod +x install.sh
 12. **Deteksi Sensor Suhu CPU Dinamis:** Script otomatis memindai jenis prosesor (Intel `x86_pkg_temp`/`coretemp`, AMD `k10temp`, atau ACPI zone) untuk mendeteksi `thermal_zone` yang tepat dan mengonfigurasi `bottom.conf`. Selain itu, `wrapper.sh` juga melakukan deteksi dinamis setiap kali i3bar dijalankan.
 13. **Deploy Wallpaper Default:** Otomatis menyalin `wallpaper.jpg` bawaan repositori ke `~/Pictures/wallpaper.jpg` (lengkap dengan pembuatan direktori `~/Pictures`).
 14. **Konfigurasi Shell Default:** Mengubah default shell login user ke `/usr/bin/zsh`.
-15. **Clone Konfigurasi Neovim:** Otomatis meng-clone repositori konfigurasi Neovim pribadi Anda (`https://github.com/alchemyid/nvim.git`) langsung ke `~/.config/nvim`.
+15. **Batas Pengisian Baterai (khusus laptop):** Menjalankan `setup-battery-limit.sh` (default 60%, ubah via `CHARGE_LIMIT=70 ./install.sh`).
+16. **Clone Konfigurasi Neovim:** Otomatis meng-clone repositori konfigurasi Neovim pribadi Anda (`https://github.com/alchemyid/nvim.git`) langsung ke `~/.config/nvim`.
 
 ### Langkah 4: Masuk ke Desktop
 Setelah instalasi selesai:
@@ -223,6 +248,7 @@ startx
 | **`Mod + Shift + PrintScreen`** | Screenshot Penuh ke File | Simpan seluruh layar ke file + clipboard |
 | **`Mod + Shift + s`** | Screenshot Jendela | Simpan jendela aktif ke file + clipboard |
 | **`Mod + b`** | **Toggle Bluetooth** | Menyalakan/mematikan Bluetooth (auto-connect ke headset WZ-BT5.0) |
+| **`Mod + Shift + b`** | **Toggle Batas Charge** | ON: baterai dibatasi 60% (HP ~80%) & pakai daya adaptor. OFF: isi penuh 100% sebelum pergi keluar |
 | **`Mod + t`** | **Toggle Tailscale** | Menghubungkan/memutuskan koneksi VPN Tailscale ke homelab |
 | **`Mod + Shift + t`** | **Toggle OpenFortiVPN** | Menghubungkan/memutuskan OpenFortiVPN |
 | **`Mod + o`** | **Toggle OpenVPN** | Menghubungkan/memutuskan OpenVPN (profil di `/etc/openvpn/client/`) |

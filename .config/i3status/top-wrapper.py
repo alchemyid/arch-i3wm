@@ -86,6 +86,36 @@ def get_vpn_status():
         "color": "#fb4934"
     }
 
+HP_BHM = "/sys/class/firmware-attributes/hp-bioscfg/attributes/Battery Health Manager/current_value"
+
+def read_file(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+def get_charge_limit_status():
+    """
+    Status batas pengisian baterai (toggle: Mod+Shift+b).
+    Dibaca langsung dari sysfs tanpa spawn proses. None jika tidak didukung.
+    """
+    for bat in sorted(glob.glob("/sys/class/power_supply/BAT*")):
+        end = read_file(os.path.join(bat, "charge_control_end_threshold"))
+        if end and end.isdigit():
+            if int(end) < 100:
+                return {"name": "charge_limit", "full_text": f"󱈑 Limit {end}%", "color": "#b8bb26"}
+            return {"name": "charge_limit", "full_text": "󰂅 Full 100%", "color": "#fabd2f"}
+
+    hp = read_file(HP_BHM)
+    if hp:
+        if hp.startswith("Maximize"):
+            return {"name": "charge_limit", "full_text": "󱈑 Limit ~80%", "color": "#b8bb26"}
+        if hp.startswith("Minimize"):
+            return {"name": "charge_limit", "full_text": "󰂅 Full 100%", "color": "#fabd2f"}
+        return {"name": "charge_limit", "full_text": "󰂄 Auto"}
+    return None
+
 # Teruskan header i3bar
 try:
     header = proc.stdout.readline()
@@ -109,6 +139,11 @@ try:
             # Sisipkan persis sebelum tztime (jam)
             idx = next((i for i, x in enumerate(data) if x.get("name") == "tztime"), len(data))
             data.insert(idx, vpn_block)
+            # Indikator batas charge tepat sebelum blok baterai
+            limit_block = get_charge_limit_status()
+            if limit_block:
+                bidx = next((i for i, x in enumerate(data) if x.get("name") == "battery"), len(data))
+                data.insert(bidx, limit_block)
             sys.stdout.write(comma + json.dumps(data, ensure_ascii=False) + "\n")
             sys.stdout.flush()
         except Exception:

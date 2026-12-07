@@ -1,0 +1,11 @@
+[Unit]
+Description=Terapkan mode batas pengisian baterai (battery-charge-limit)
+# Jalan setelah TLP agar mode terakhir dari shortcut tidak ditimpa konfigurasi TLP
+After=multi-user.target tlp.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/battery-charge-limit apply
+
+[Install]
+WantedBy=multi-user.target

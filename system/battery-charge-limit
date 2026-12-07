@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# battery-charge-limit - batasi pengisian baterai (umur baterai lebih panjang)
+# atau lepas batas (isi penuh 100% saat akan dipakai di luar).
+#
+# Dipasang ke /usr/local/bin/battery-charge-limit (root) oleh setup-battery-limit.sh
+# dan dipanggil tanpa password lewat sudoers dari shortcut i3 (Mod+Shift+b).
+#
+# Pemakaian:
+#   battery-charge-limit on       # aktifkan batas (default 60%)
+#   battery-charge-limit off      # lepas batas, isi sampai 100%
+#   battery-charge-limit toggle
+#   battery-charge-limit apply    # terapkan mode tersimpan (dipanggil saat boot)
+#   battery-charge-limit status   # cetak: <on|off|auto> <limit> <backend> [reboot]
+#
+# Backend (dipilih otomatis sesuai hardware):
+#   sysfs : charge_control_end_threshold kernel (ThinkPad, ASUS, Dell, Huawei,
+#           Framework, Lenovo, dll). Batas bisa diatur bebas (LIMIT).
+#   tlp   : ThinkPad lama yang butuh tpacpi-bat (via `tlp setcharge`).
+#   hp    : BIOS HP "Battery Health Manager" (modul hp-bioscfg). Batas
+#           ditentukan BIOS (~80%), tidak bisa diatur ke angka tertentu.
+#
+# Konfigurasi & mode terakhir disimpan di /etc/battery-charge-limit.conf
+# ==============================================================================
+set -euo pipefail
+
+CONF=/etc/battery-charge-limit.conf
+LIMIT=60
+MODE=on
+# shellcheck disable=SC1090
+[[ -f "$CONF" ]] && source "$CONF"
+[[ "$LIMIT" =~ ^[0-9]+$ ]] && (( LIMIT >= 40 && LIMIT <= 100 )) || LIMIT=60
+START=$(( LIMIT > 10 ? LIMIT - 5 : LIMIT ))   # mulai isi lagi jika < LIMIT-5%
+
+HP_ATTR="/sys/class/firmware-attributes/hp-bioscfg/attributes/Battery Health Manager"
+HP_PENDING="/sys/class/firmware-attributes/hp-bioscfg/attributes/pending_reboot"
+HP_ON="Maximize Battery Health Management"
+HP_OFF="Minimize Battery Health Management"
+
+BAT=""
+for b in /sys/class/power_supply/BAT*; do [[ -d "$b" ]] && { BAT="$b"; break; }; done
+
+detect_backend() {
+    if [[ -n "$BAT" && -e "$BAT/charge_control_end_threshold" ]]; then
+        echo sysfs
+    elif command -v tlp >/dev/null && command -v tpacpi-bat >/dev/null && [[ -d /sys/module/acpi_call ]]; then
+        echo tlp
+    elif [[ -e "$HP_ATTR/current_value" ]]; then
+        echo hp
+    else
+        echo none
+    fi
+}
+
+save_mode() {
+    printf '# Dikelola oleh battery-charge-limit\nLIMIT=%s\nMODE=%s\n' "$LIMIT" "$1" > "$CONF"
+}
+
+set_sysfs() { # $1=on|off
+    local s="$BAT/charge_control_start_threshold" e="$BAT/charge_control_end_threshold"
+    if [[ "$1" == on ]]; then
+        # start harus < end: turunkan start dulu, baru end
+        [[ -w "$s" ]] && echo "$START" > "$s"
+        echo "$LIMIT" > "$e"
+    else
+        # naikkan end dulu, baru start
+        echo 100 > "$e"
+        [[ -w "$s" ]] && echo 95 > "$s"
+    fi
+    return 0
+}
+
+set_tlp() {
+    local name; name=$(basename "$BAT")
+    if [[ "$1" == on ]]; then
+        tlp setcharge "$START" "$LIMIT" "$name" >/dev/null
+    else
+        tlp setcharge 95 100 "$name" >/dev/null
+    fi
+}
+
+set_hp() {
+    local val="$HP_OFF"; [[ "$1" == on ]] && val="$HP_ON"
+    echo "$val" > "$HP_ATTR/current_value"
+}
+
+apply() { # $1=on|off
+    local backend; backend=$(detect_backend)
+    case "$backend" in
+        sysfs) set_sysfs "$1" ;;
+        tlp)   set_tlp "$1" ;;
+        hp)    set_hp "$1" ;;
+        none)  echo "Laptop ini tidak mendukung pembatasan charge dari Linux." >&2; exit 2 ;;
+    esac
+}
+
+current_mode() {
+    case "$(detect_backend)" in
+        sysfs) (( $(cat "$BAT/charge_control_end_threshold") < 100 )) && echo on || echo off ;;
+        hp)    case "$(cat "$HP_ATTR/current_value")" in
+                   "$HP_ON")  echo on ;;
+                   "$HP_OFF") echo off ;;
+                   *)         echo auto ;;   # "Let HP Manage My Battery Health"
+               esac ;;
+        *)     echo "$MODE" ;;
+    esac
+}
+
+status() {
+    local backend lim
+    backend=$(detect_backend)
+    case "$backend" in
+        sysfs) lim="$(cat "$BAT/charge_control_end_threshold")%" ;;
+        hp)    lim="~80%" ;;
+        tlp)   lim="${LIMIT}%" ;;
+        none)  lim="-" ;;
+    esac
+    local reboot=""
+    [[ "$backend" == hp && "$(cat "$HP_PENDING" 2>/dev/null)" == 1 ]] && reboot=" reboot"
+    echo "$(current_mode) $lim $backend$reboot"
+}
+
+need_root() { [[ $EUID -eq 0 ]] || { echo "Jalankan dengan sudo." >&2; exit 1; }; }
+
+case "${1:-status}" in
+    on|off)  need_root; apply "$1"; save_mode "$1"; status ;;
+    toggle)  need_root; new=on; [[ "$(current_mode)" == on ]] && new=off
+             apply "$new"; save_mode "$new"; status ;;
+    apply)   need_root; [[ "$(detect_backend)" == none ]] && exit 0; apply "$MODE"; status ;;
+    status)  status ;;
+    *) echo "Pemakaian: $0 {on|off|toggle|apply|status}" >&2; exit 1 ;;
+esac

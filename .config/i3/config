@@ -256,6 +256,10 @@ bindsym --release $mod+Shift+s exec --no-startup-id ~/.config/i3/screenshot.sh w
 # toogle bluetooth dengan auto-reconnect perangkat headset/speaker
 bindsym $mod+b exec --no-startup-id ~/.config/i3/toggle-bluetooth.sh
 
+# Toggle batas pengisian baterai (ON: dibatasi 60% / HP ~80% & pakai daya
+# adaptor, OFF: isi penuh 100% sebelum pergi keluar). Setup: setup-battery-limit.sh
+bindsym $mod+Shift+b exec --no-startup-id ~/.config/i3/toggle-charge-limit.sh
+
 # resize window (you can also use the mouse for that)
 mode "resize" {
         # These bindings trigger as soon as you enter the resize mode
