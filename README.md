@@ -35,11 +35,18 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
   * **Compositor (Anti-Tearing):** `picom` dengan konfigurasi ringan [`.config/picom/picom.conf`](file:///home/girirahayu/arch-i3wm/.config/picom/picom.conf): backend `glx` + `vsync`, tanpa blur/shadow/fading, dan `unredir-if-possible` untuk video fullscreen. Jika GPU lama tidak mendukung `glx`, i3 otomatis fallback ke backend `xrender` (aman untuk Intel HD 3000 / ThinkPad X220).
   * **Notifikasi:** `dunst` dengan tema Gruvbox [`.config/dunst/dunstrc`](file:///home/girirahayu/arch-i3wm/.config/dunst/dunstrc), muncul di kanan-atas tepat di bawah top bar.
   * **Wallpaper:** Ditangani oleh `feh --bg-scale ~/Pictures/wallpaper.jpg`.
-  * **Kecerahan Layar (Backlight):** Menggunakan `brightnessctl` via tombol fungsi laptop (`XF86MonBrightnessUp/Down`).
-  * **Audio Control:** Menggunakan `wpctl` (PipeWire/WirePlumber), step 5% dan dibatasi maksimal 100%, dengan auto-refresh sinyal `SIGUSR1` ke status bar.
-  * **Screenshot:** Menggunakan `maim` + `xclip`:
-    * `Print`: Seleksi area screenshot langsung ke clipboard.
-    * `Mod + Print`: Screenshot seluruh layar langsung ke clipboard.
+  * **Tampilan Jendela:** Border tipis 2px tanpa title bar (hemat ruang di layar kecil 1366x768), warna Gruvbox (fokus hijau `#b8bb26`), border disembunyikan jika hanya ada satu jendela (`hide_edge_borders smart`). Layout tabbed/stacked tetap menampilkan tab.
+  * **Workspace Back-and-Forth:** Menekan nomor workspace yang sedang aktif akan kembali ke workspace sebelumnya.
+  * **Launcher (rofi):** [`.config/rofi/config.rasi`](file:///home/girirahayu/arch-i3wm/.config/rofi/config.rasi) bertema Gruvbox dengan pencarian fuzzy & ikon aplikasi. `Mod + d` cari aplikasi, `Mod + Shift + d` jalankan perintah, `Mod + Tab` pindah jendela. Jika rofi belum terpasang, otomatis fallback ke `dmenu`.
+  * **Kecerahan Layar (Backlight):** `brightnessctl` via tombol fungsi laptop (`XF86MonBrightnessUp/Down`) melalui `osd.sh`, dengan batas minimum agar layar tidak mati total dan notifikasi progress bar.
+  * **Audio Control:** `wpctl` (PipeWire/WirePlumber) melalui `osd.sh`: step 5%, dibatasi maksimal 100%, menaikkan volume otomatis meng-unmute, dan notifikasi progress bar dunst. `rtkit` dipasang agar PipeWire mendapat prioritas realtime (mencegah suara kresek di CPU lama).
+  * **Kontrol Media:** Tombol `Play/Pause/Next/Prev/Stop` mengontrol Spotify, browser, mpv, dll via `playerctl`.
+  * **Screenshot:** Menggunakan `maim` + `xclip` (+ `screenshot.sh` untuk simpan ke file):
+    * `Print`: Seleksi area langsung ke clipboard.
+    * `Mod + Print`: Seluruh layar langsung ke clipboard.
+    * `Shift + Print`: Seleksi area, disimpan ke `~/Pictures/Screenshots/` + clipboard + notifikasi.
+    * `Mod + Shift + Print`: Seluruh layar, disimpan ke file + clipboard.
+    * `Mod + Shift + s`: Jendela aktif, disimpan ke file + clipboard.
   * **Startup Defaults:**
     * Radio Bluetooth otomatis dimatikan saat boot (`bluetoothctl power off`).
     * Tailscale VPN otomatis dimatikan saat boot (`toggle-tailscale.sh down`).
@@ -64,6 +71,12 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 * **File:** [`.config/i3/toggle-openvpn.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/toggle-openvpn.sh)
   * **Shortcut:** **`Mod + o`**.
   * Toggle OpenVPN via service `openvpn-client@<profil>`. Letakkan profil di `/etc/openvpn/client/<nama>.conf` (salin `.ovpn`, ganti ekstensi jadi `.conf`; untuk login user/pass tambahkan `auth-user-pass /etc/openvpn/client/<nama>.auth`). Jika profil lebih dari satu, muncul menu pilihan (rofi/dmenu).
+* **File:** [`.config/i3/osd.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/osd.sh)
+  * **Shortcut:** Tombol volume, mic mute, dan kecerahan.
+  * Mengubah volume (`wpctl`) / kecerahan (`brightnessctl`) lalu menampilkan notifikasi dunst dengan progress bar. Notifikasi lama otomatis diganti (tidak menumpuk). Pemakaian: `osd.sh volume up|down|mute`, `osd.sh mic mute`, `osd.sh brightness up|down`.
+* **File:** [`.config/i3/screenshot.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/screenshot.sh)
+  * **Shortcut:** `Shift + Print`, `Mod + Shift + Print`, `Mod + Shift + s`.
+  * Screenshot mode `area|full|window`, disimpan ke `~/Pictures/Screenshots/YYYY-MM-DD_HH-MM-SS.png` (bisa diubah via env `SCREENSHOT_DIR`), disalin ke clipboard, dan menampilkan notifikasi. Batal dengan `Esc` saat memilih area.
 * **File:** [`.config/i3/toggle-redshift.sh`](file:///home/girirahayu/arch-i3wm/.config/i3/toggle-redshift.sh)
   * **Shortcut:** **`Mod + n`**.
   * Mengaktifkan filter cahaya biru / mode malam **5500K** via `redshift` untuk meredakan mata lelah dan pusing. Tekan kembali untuk mengembalikan ke temperatur normal (6500K).
@@ -103,7 +116,7 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 | :--- | :--- | :--- | :--- |
 | **X11 / Display** | `xorg-server`, `xorg-xinit`, `xorg-xrdb`, `xorg-xset` | Official | Display server dasar, `startx`, parser `.Xresources`, pengatur screen timeout idle |
 | **Touchpad / Input** | `xf86-input-libinput`, `xorg-xinput` | Official | Driver trackpad libinput (Tap-to-click, gestures, natural scrolling) |
-| **Window Manager** | `i3-wm`, `i3status`, `conky`, `dmenu` | Official | Tiling window manager, generator status bar, conky desktop system monitor, launcher menu |
+| **Window Manager** | `i3-wm`, `i3status`, `conky`, `rofi`, `dmenu` | Official | Tiling window manager, generator status bar, conky desktop system monitor, launcher `rofi` (dmenu sebagai fallback) |
 | **Base / Core Tools** | `base-devel`, `git`, `curl`, `wget`, `psmisc` | Official | Paket esensial sistem, kompilasi software, dan utilitas proses (`killall`) |
 | **Typography & Fonts**| `ttf-jetbrains-mono-nerd`, `ttf-dejavu`, `noto-fonts`, `noto-fonts-cjk`, `noto-fonts-emoji`, `ttf-liberation` | Official | JetBrainsMono Nerd Font, Noto CJK (Korea & China/Mandarin), DejaVu, Unicode fallback, & emoji |
 | **Terminal & Shell** | `xterm`, `zsh`, `zsh-autosuggestions`, `zsh-syntax-highlighting` | Official | Terminal emulator & interactive shell dengan rekomendasi perintah dan syntax highlight |
@@ -114,12 +127,13 @@ Berikut adalah pembedahan teknis seluruh komponen konfigurasi yang ada di dalam 
 | **Wallpaper & Desktop** | `feh`, `dex`, `picom` | Official | Background manager, autostart XDG, dan compositor pencegah screen tearing |
 | **Layar Kunci** | `xss-lock`, `scrot`, `imagemagick` | Official | Idle suspend listener, screen capture, dan efek pengabur blur gambar |
 | **Layar Kunci (AUR)** | `i3lock-color` | **AUR** | Versi i3lock khusus dengan indikator cincin jam & palet hex Gruvbox |
-| **Audio Modern** | `pipewire`, `pipewire-pulse`, `wireplumber` | Official | Audio server modern pengganti PulseAudio, kompatibel dengan `pactl` |
+| **Audio Modern** | `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, `rtkit` | Official | Audio server modern pengganti PulseAudio; `rtkit` memberi prioritas realtime agar audio tidak kresek |
+| **Kontrol Media** | `playerctl` | Official | Kontrol play/pause/next/prev untuk pemutar media MPRIS (Spotify, browser, mpv) |
 | **Network & VPN** | `networkmanager`, `network-manager-applet`, `tailscale`, `openfortivpn`, `openvpn` | Official | Pengelola WiFi/LAN, ikon tray sistem, Tailscale, dan OpenFortiVPN |
 | **Hardware Control** | `bluez`, `bluez-utils`, `brightnessctl` | Official | Bluetooth daemon & CLI controller, pengatur kecerahan lampu layar laptop |
 | **Kenyamanan Mata** | `redshift` | Official | Pengatur temperatur warna / filter cahaya biru (5500K) |
 | **System Info** | `fastfetch` | Official | Tool system fetch modern yang cepat untuk modul widget Conky |
-| **Screenshot & Clip** | `maim`, `xclip` | Official | Utilitas screen capture dan integrasi clipboard X11 |
+| **Screenshot & Clip** | `maim`, `xclip`, `xorg-xprop` | Official | Utilitas screen capture, integrasi clipboard X11, dan deteksi jendela aktif (screenshot jendela) |
 | **Notifikasi Desktop** | `dunst`, `libnotify` | Official | Notification daemon ringan untuk i3wm dan pengirim notifikasi (`notify-send`) |
 | **Runtime Wrapper** | `python` | Official | Interpreter untuk mengeksekusi `top-wrapper.py` di i3bar |
 | **Grafis** | `mesa`, `pciutils` | Official | Driver OpenGL open-source (Intel/AMD) & `lspci` untuk deteksi GPU |
@@ -167,8 +181,8 @@ chmod +x install.sh
 7. **Konfigurasi Touchpad Otomatis:** Membuat `/etc/X11/xorg.conf.d/30-touchpad.conf` sehingga Tap-to-Click dan Natural Scrolling langsung aktif.
 8. **Konfigurasi Bluetooth Standby:** Menyetel `AutoEnable=false` di `/etc/bluetooth/main.conf` agar Bluetooth tidak boros baterai saat boot.
 9. **Aktivasi Layanan Systemd:** Mengaktifkan dan menyalakan `NetworkManager.service`, `bluetooth.service`, dan `tailscaled.service`.
-10. **Deploy Seluruh Dotfiles:** Menyalin seluruh file konfigurasi (`.xinitrc`, `.Xresources`, `.zshrc`, `.config/i3/*`, `.config/i3status/*`, `.config/conky/*`, `.config/picom/picom.conf`, `.config/dunst/dunstrc`) ke direktori `$HOME` dengan mekanisme auto-backup jika file lama sudah ada.
-11. **Izin Eksekusi Skrip:** Otomatis memberikan `chmod +x` pada seluruh skrip helper (`lock.sh`, `toggle-bluetooth.sh`, `toggle-tailscale.sh`, `toggle-openfortivpn.sh`, `toggle-redshift.sh`, `top-wrapper.py`, `wrapper.sh`).
+10. **Deploy Seluruh Dotfiles:** Menyalin seluruh file konfigurasi (`.xinitrc`, `.Xresources`, `.zshrc`, `.config/i3/*`, `.config/i3status/*`, `.config/conky/*`, `.config/picom/picom.conf`, `.config/dunst/dunstrc`, `.config/rofi/config.rasi`) ke direktori `$HOME` dengan mekanisme auto-backup jika file lama sudah ada.
+11. **Izin Eksekusi Skrip:** Otomatis memberikan `chmod +x` pada seluruh skrip helper (`lock.sh`, `osd.sh`, `screenshot.sh`, `toggle-bluetooth.sh`, `toggle-tailscale.sh`, `toggle-openfortivpn.sh`, `toggle-openvpn.sh`, `toggle-redshift.sh`, `top-wrapper.py`, `wrapper.sh`).
 12. **Deteksi Sensor Suhu CPU Dinamis:** Script otomatis memindai jenis prosesor (Intel `x86_pkg_temp`/`coretemp`, AMD `k10temp`, atau ACPI zone) untuk mendeteksi `thermal_zone` yang tepat dan mengonfigurasi `bottom.conf`. Selain itu, `wrapper.sh` juga melakukan deteksi dinamis setiap kali i3bar dijalankan.
 13. **Deploy Wallpaper Default:** Otomatis menyalin `wallpaper.jpg` bawaan repositori ke `~/Pictures/wallpaper.jpg` (lengkap dengan pembuatan direktori `~/Pictures`).
 14. **Konfigurasi Shell Default:** Mengubah default shell login user ke `/usr/bin/zsh`.
@@ -189,7 +203,9 @@ startx
 | Kombinasi Tombol | Aksi | Keterangan |
 | :--- | :--- | :--- |
 | **`Mod + Enter`** | Buka Terminal | Membuka terminal Xterm (Gruvbox + Nerd Font 9) |
-| **`Mod + d`** | Launcher Aplikasi | Membuka menu pencarian aplikasi (`dmenu`) |
+| **`Mod + d`** | Launcher Aplikasi | Cari & buka aplikasi (`rofi`, fallback `dmenu`) |
+| **`Mod + Shift + d`** | Jalankan Perintah | Menjalankan perintah/binary (`rofi -show run`) |
+| **`Mod + Tab`** | Pindah Jendela | Window switcher lintas workspace (`rofi -show window`) |
 | **`Mod + Shift + q`** | Tutup Jendela | Menutup jendela aplikasi yang sedang aktif (*kill window*) |
 | **`Mod + f`** | Toggle Fullscreen | Memperbesar jendela ke ukuran layar penuh |
 | **`Mod + Shift + Space`** | Toggle Floating | Mengubah jendela antara mode Tiling (ubin) atau Floating (melayang) |
@@ -197,18 +213,23 @@ startx
 | **`Mod + v`** | Split Vertical | Membagi kontainer jendela secara vertikal |
 | **`Mod + j / k / l / ;`** | Pindah Fokus | Berpindah fokus antar jendela (kiri, bawah, atas, kanan) |
 | **`Mod + Shift + j / k / l / ;`** | Geser Jendela | Memindahkan posisi jendela aktif |
-| **`Mod + 1 s/d 0`** | Pindah Workspace | Beralih ke Workspace 1 sampai 10 |
+| **`Mod + 1 s/d 0`** | Pindah Workspace | Beralih ke Workspace 1 sampai 10 (tekan nomor yang sama untuk kembali ke workspace sebelumnya) |
 | **`Mod + Shift + 1 s/d 0`** | Pindah ke Workspace | Memindahkan jendela aktif ke Workspace tertentu |
 | **`Mod + r`** | Resize Mode | Mode ubah ukuran jendela (gunakan tombol panah atau `j/k/l/;`) |
 | **`Mod + Shift + x`** | **Kunci Layar (Lock)** | Mengunci layar dengan efek blur; ketik password login untuk unlock |
 | **`PrintScreen`** | Screenshot Area | Menyeleksi area layar dan menyimpannya langsung ke clipboard |
 | **`Mod + PrintScreen`** | Screenshot Penuh | Menangkap seluruh tampilan layar ke clipboard |
+| **`Shift + PrintScreen`** | Screenshot Area ke File | Simpan ke `~/Pictures/Screenshots/` + clipboard + notifikasi |
+| **`Mod + Shift + PrintScreen`** | Screenshot Penuh ke File | Simpan seluruh layar ke file + clipboard |
+| **`Mod + Shift + s`** | Screenshot Jendela | Simpan jendela aktif ke file + clipboard |
 | **`Mod + b`** | **Toggle Bluetooth** | Menyalakan/mematikan Bluetooth (auto-connect ke headset WZ-BT5.0) |
 | **`Mod + t`** | **Toggle Tailscale** | Menghubungkan/memutuskan koneksi VPN Tailscale ke homelab |
 | **`Mod + Shift + t`** | **Toggle OpenFortiVPN** | Menghubungkan/memutuskan OpenFortiVPN |
 | **`Mod + o`** | **Toggle OpenVPN** | Menghubungkan/memutuskan OpenVPN (profil di `/etc/openvpn/client/`) |
 | **`Mod + n`** | **Toggle Night Light** | Mode dimm hangat 5500K (`redshift`) untuk meredakan mata lelah |
-| **`Fn + F3 / F4`** | Kecerahan Layar | Menaikkan/menurunkan kecerahan monitor (`brightnessctl`) |
-| **`Fn + Volume Keys`** | Pengatur Suara | Menaikkan, menurunkan, dan mematikan suara speaker / mic |
-| **`Mod + Shift + r`** | **Reload i3wm** | Me-restart sesi i3 secara in-place tanpa menutup aplikasi yang terbuka |
+| **`Fn + F3 / F4`** | Kecerahan Layar | Menaikkan/menurunkan kecerahan monitor + notifikasi progress bar (di ThinkPad X220: `Fn + Home / End`) |
+| **`Fn + Volume Keys`** | Pengatur Suara | Menaikkan, menurunkan, dan mematikan suara speaker / mic + notifikasi progress bar |
+| **`Media Keys`** | Kontrol Media | Play/Pause, Next, Previous, Stop (`playerctl`) |
+| **`Mod + Shift + c`** | **Reload Config** | Memuat ulang konfigurasi i3 (bar ikut dimuat ulang) |
+| **`Mod + Shift + r`** | **Restart i3wm** | Me-restart sesi i3 secara in-place tanpa menutup aplikasi yang terbuka |
 | **`Mod + Shift + e`** | **Logout / Exit** | Menampilkan bilah konfirmasi untuk keluar dari sesi X11 |

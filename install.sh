@@ -66,6 +66,7 @@ PKGS_XORG=(
     xorg-xset
     xf86-input-libinput
     xorg-xinput
+    xorg-xprop
     mesa
 )
 
@@ -73,6 +74,7 @@ PKGS_I3WM=(
     i3-wm
     i3status
     conky
+    rofi
     dmenu
 )
 
@@ -101,6 +103,8 @@ PKGS_HARDWARE_AUDIO_NET=(
     pipewire-pulse
     pipewire-alsa
     wireplumber
+    rtkit
+    playerctl
     bluez
     bluez-utils
     brightnessctl
@@ -417,6 +421,8 @@ mkdir -p "$HOME/.config/i3status"
 mkdir -p "$HOME/.config/conky/daemon.d"
 mkdir -p "$HOME/.config/picom"
 mkdir -p "$HOME/.config/dunst"
+mkdir -p "$HOME/.config/rofi"
+mkdir -p "$HOME/Pictures/Screenshots"
 mkdir -p "$HOME/Pictures"
 
 # Helper fungsi backup & copy/link
@@ -451,6 +457,8 @@ deploy_file "$SCRIPT_DIR/.config/i3/toggle-redshift.sh" "$HOME/.config/i3/toggle
 deploy_file "$SCRIPT_DIR/.config/i3/toggle-tailscale.sh" "$HOME/.config/i3/toggle-tailscale.sh"
 deploy_file "$SCRIPT_DIR/.config/i3/toggle-openfortivpn.sh" "$HOME/.config/i3/toggle-openfortivpn.sh"
 deploy_file "$SCRIPT_DIR/.config/i3/toggle-openvpn.sh" "$HOME/.config/i3/toggle-openvpn.sh"
+deploy_file "$SCRIPT_DIR/.config/i3/osd.sh" "$HOME/.config/i3/osd.sh"
+deploy_file "$SCRIPT_DIR/.config/i3/screenshot.sh" "$HOME/.config/i3/screenshot.sh"
 
 # Deploy i3status configs
 deploy_file "$SCRIPT_DIR/.config/i3status/top.conf" "$HOME/.config/i3status/top.conf"
@@ -461,6 +469,7 @@ deploy_file "$SCRIPT_DIR/.config/i3status/wrapper.sh" "$HOME/.config/i3status/wr
 # Deploy compositor & notifikasi
 deploy_file "$SCRIPT_DIR/.config/picom/picom.conf" "$HOME/.config/picom/picom.conf"
 deploy_file "$SCRIPT_DIR/.config/dunst/dunstrc" "$HOME/.config/dunst/dunstrc"
+deploy_file "$SCRIPT_DIR/.config/rofi/config.rasi" "$HOME/.config/rofi/config.rasi"
 
 # Deploy Conky Desktop HUD configs (Left & Right)
 deploy_file "$SCRIPT_DIR/.config/conky/conky.conf" "$HOME/.config/conky/conky.conf"
@@ -483,6 +492,8 @@ chmod +x "$HOME/.config/i3/toggle-redshift.sh"
 chmod +x "$HOME/.config/i3/toggle-tailscale.sh"
 chmod +x "$HOME/.config/i3/toggle-openfortivpn.sh"
 chmod +x "$HOME/.config/i3/toggle-openvpn.sh"
+chmod +x "$HOME/.config/i3/osd.sh"
+chmod +x "$HOME/.config/i3/screenshot.sh"
 chmod +x "$HOME/.config/i3status/top-wrapper.py"
 chmod +x "$HOME/.config/i3status/wrapper.sh"
 chmod +x "$HOME/.config/conky/daemon"

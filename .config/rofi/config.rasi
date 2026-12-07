@@ -1,0 +1,89 @@
+/* ==============================================================================
+ * rofi - launcher aplikasi & window switcher bertema Gruvbox
+ * Mod+d     : cari aplikasi (drun)
+ * Mod+Shift+d : jalankan perintah (run)
+ * Mod+Tab   : pindah jendela (window)
+ * ============================================================================== */
+
+configuration {
+    modi: "drun,run,window";
+    font: "JetBrainsMono Nerd Font 10";
+    show-icons: true;
+    drun-display-format: "{name}";
+    display-drun: "󰀻 Apps";
+    display-run: " Run";
+    display-window: "󰖯 Window";
+    disable-history: false;
+    sort: true;
+    sorting-method: "fzf";
+    matching: "fuzzy";
+    case-sensitive: false;
+    window-format: "{w}  {c}  {t}";
+}
+
+* {
+    bg:       #282828;
+    bg-alt:   #3c3836;
+    fg:       #ebdbb2;
+    fg-dim:   #a89984;
+    accent:   #b8bb26;
+    urgent:   #fb4934;
+
+    background-color: transparent;
+    text-color:       @fg;
+    margin:  0;
+    padding: 0;
+    spacing: 0;
+}
+
+window {
+    width:            40%;
+    background-color: @bg;
+    border:           2px;
+    border-color:     @accent;
+}
+
+mainbox {
+    padding:  12px;
+    children: [ inputbar, listview ];
+}
+
+inputbar {
+    spacing:          8px;
+    padding:          8px;
+    background-color: @bg-alt;
+    children:         [ prompt, entry ];
+}
+
+prompt { text-color: @accent; }
+entry  { placeholder: "Cari..."; placeholder-color: @fg-dim; }
+
+listview {
+    lines:     10;
+    columns:   1;
+    margin:    8px 0 0 0;
+    scrollbar: false;
+    fixed-height: false;
+}
+
+element {
+    padding: 6px 8px;
+    spacing: 8px;
+}
+
+element-icon { size: 1.2em; }
+element-text { vertical-align: 0.5; text-color: inherit; }
+
+element normal.normal,
+element alternate.normal { text-color: @fg; }
+
+element selected.normal {
+    background-color: @accent;
+    text-color:       @bg;
+}
+
+element normal.urgent,
+element alternate.urgent { text-color: @urgent; }
+
+element normal.active,
+element alternate.active { text-color: @accent; }
